@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Private Server Panel</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+/* ══════════════════════════════════
+   DESIGN TOKENS
+══════════════════════════════════ */
+:root {
+  --bg: #0a0c10;
+  --surface: #111318;
+  --surface2: #181b23;
+  --border: #22273a;
+  --accent: #00e5a0;
+  --accent2: #0084ff;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+  --fg: #e2e8f0;
+  --fg2: #6b7a99;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Inter', system-ui, sans-serif;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--fg);font-family:var(--sans);
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  padding-block: max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+
+/* ── SCREENS ── */
+.screen{display:none;width:100%;max-width:460px;animation:fadeIn .25s ease}
+.screen.active{display:flex;flex-direction:column;align-items:center}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#screen-dashboard{max-width:900px;align-items:stretch}
+
+/* ── LOGO ── */
+.logo{
+  width:72px;height:72px;
+  background:linear-gradient(135deg,var(--accent) 0%,#00b87a 100%);
+  border-radius:18px;display:flex;align-items:center;justify-content:center;
+  font-size:34px;margin-bottom:20px;box-shadow:0 0 40px rgba(0,229,160,.2);
+}
+.title{font-size:20px;font-weight:700;letter-spacing:.3px;margin-bottom:6px;text-align:center}
+.subtitle{font-size:13px;color:var(--fg2);text-align:center;margin-bottom:28px}
+
+/* ── CARD ── */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;padding:28px 24px;width:100%;
+}
+
+/* ── FORM FIELDS ── */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--fg2)}
+.field input,.field select{
+  background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:10px;color:var(--fg);font-family:var(--sans);
+  font-size:14px;padding:10px 14px;outline:none;transition:border-color .15s;width:100%;
+}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field input.error{border-color:var(--danger);animation:shake .3s}
+.field input.pin-input,.field input.code-input{
+  font-family:var(--mono);font-size:22px;letter-spacing:6px;text-align:center;padding:14px 16px;
+}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.field-hint{font-size:11px;color:var(--fg2);margin-top:2px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ── BUTTONS ── */
+.btn{
+  width:100%;padding:13px;border-radius:10px;font-size:14px;font-weight:600;
+  border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:opacity .15s,transform .1s;margin-top:8px;
+}
+.btn:hover{opacity:.88}.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent);color:#0a0c10}
+.btn-bio{background:var(--surface2);color:var(--fg);border:1.5px solid var(--border)}
+.btn-bio:hover{border-color:var(--accent2);color:var(--accent2)}
+.btn-ghost{background:transparent;color:var(--fg2);font-size:12px;padding:10px;margin-top:4px}
+.btn-danger{background:rgba(239,68,68,.12);color:var(--danger);border:1.5px solid rgba(239,68,68,.3)}
+
+/* ── STATUS ── */
+.status{font-size:12px;color:var(--fg2);text-align:center;margin-top:12px;min-height:18px}
+.status.ok{color:var(--accent)}.status.err{color:var(--danger)}.status.warn{color:var(--warn)}
+
+/* ── LOCKOUT ── */
+.lockout-bar{width:100%;height:4px;background:var(--surface2);border-radius:4px;margin:12px 0;overflow:hidden}
+.lockout-fill{height:100%;background:var(--danger);border-radius:4px;transition:width .1s linear}
+
+/* ── PIN DOTS ── */
+.pin-dots{display:flex;gap:12px;justify-content:center;margin:16px 0}
+.pin-dot{width:14px;height:14px;border-radius:50%;background:var(--surface2);border:2px solid var(--border);transition:background .15s,border-color .15s}
+.pin-dot.filled{background:var(--accent);border-color:var(--accent)}
+
+/* ── NUMPAD ── */
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;width:100%}
+.numpad-key{
+  background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;
+  padding:16px 10px;font-size:20px;font-weight:600;font-family:var(--mono);
+  cursor:pointer;text-align:center;transition:background .12s,border-color .12s;user-select:none;
+}
+.numpad-key:hover{background:var(--border);border-color:var(--fg2)}
+.numpad-key:active{transform:scale(.95)}
+.numpad-key.del{font-size:18px;color:var(--fg2)}
+.numpad-key.empty{background:transparent;border-color:transparent;cursor:default}
+
+/* ── QR SETUP ── */
+.qr-wrap{background:white;border-radius:12px;padding:16px;display:inline-block;margin:16px auto}
+.secret-box{
+  background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;
+  padding:12px;font-family:var(--mono);font-size:13px;letter-spacing:2px;text-align:center;
+  color:var(--accent);word-break:break-all;margin:8px 0;cursor:pointer;
+}
+.step-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(0,229,160,.1);border:1px solid rgba(0,229,160,.25);
+  border-radius:20px;padding:4px 12px;font-size:11px;font-weight:600;color:var(--accent);
+  margin-bottom:12px;
+}
+.steps{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;width:100%}
+.step{display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.5}
+.step-num{
+  min-width:22px;height:22px;border-radius:50%;background:rgba(0,229,160,.15);color:var(--accent);
+  font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;
+  margin-top:1px;flex-shrink:0;
+}
+
+/* ── ATTEMPTS ── */
+.attempt-dots{display:flex;gap:6px;justify-content:center;margin:8px 0}
+.attempt-dot{width:10px;height:10px;border-radius:50%;background:var(--surface2);border:2px solid var(--border)}
+.attempt-dot.used{background:var(--danger);border-color:var(--danger)}
+
+/* ── DASHBOARD ── */
+.dash-header{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:16px 20px;margin-bottom:18px;gap:12px;flex-wrap:wrap;
+}
+.dash-logo{display:flex;align-items:center;gap:12px}
+.shield-sm{width:38px;height:38px;background:linear-gradient(135deg,var(--accent) 0%,#00b87a 100%);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.dash-title{font-family:var(--mono);font-size:16px;font-weight:700}
+.dash-sub{font-size:11px;color:var(--fg2);margin-top:1px}
+.dash-time{font-family:var(--mono);font-size:13px;color:var(--accent);background:rgba(0,229,160,.08);border:1px solid rgba(0,229,160,.2);padding:6px 12px;border-radius:8px}
+
+.info-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.info-pill{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 14px;flex:1;min-width:110px}
+.info-label{font-size:10px;color:var(--fg2);text-transform:uppercase;letter-spacing:.5px}
+.info-value{font-family:var(--mono);font-size:13px;font-weight:600;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info-green{color:var(--accent)}.info-blue{color:#60a5fa}
+
+.section-label{
+  font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--fg2);
+  margin:20px 0 10px;display:flex;align-items:center;gap:8px;
+}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:620px){.grid-3{grid-template-columns:1fr}}
+
+.svc-card{
+  background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:18px;
+  display:flex;flex-direction:column;gap:12px;transition:border-color .2s;
+}
+.svc-card:hover{border-color:var(--accent)}
+.svc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.svc-icon{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.icon-blue{background:rgba(0,132,255,.15)}.icon-green{background:rgba(0,229,160,.12)}.icon-purple{background:rgba(139,92,246,.15)}
+.svc-name{font-size:14px;font-weight:600}.svc-desc{font-size:11px;color:var(--fg2);margin-top:2px}
+.badge{font-family:var(--mono);font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.badge-green{background:rgba(0,229,160,.15);color:var(--accent);border:1px solid rgba(0,229,160,.3)}
+.badge-blue{background:rgba(0,132,255,.15);color:#60a5fa;border:1px solid rgba(0,132,255,.3)}
+.badge-warn{background:rgba(245,158,11,.15);color:var(--warn);border:1px solid rgba(245,158,11,.3)}
+
+.url-row{
+  font-family:var(--mono);font-size:11px;color:var(--fg2);
+  background:var(--surface2);padding:7px 10px;border-radius:6px;
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+}
+.url-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.copy-btn{background:transparent;border:none;cursor:pointer;color:var(--fg2);font-size:13px;padding:2px 4px;flex-shrink:0;transition:color .15s}
+.copy-btn:hover{color:var(--accent)}
+
+.open-btn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;
+  font-size:12px;font-weight:600;text-decoration:none;border:none;cursor:pointer;transition:opacity .15s;
+}
+.open-btn:hover{opacity:.85}
+.open-primary{background:var(--accent);color:#0a0c10}
+.open-secondary{background:var(--accent2);color:#fff}
+.open-ghost{background:transparent;color:var(--fg2);border:1.5px solid var(--border);font-size:11px;padding:6px 10px}
+
+.cmd-block{background:var(--surface2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.cmd-lbl{font-size:10px;font-weight:600;text-transform:uppercase;color:var(--fg2);padding:7px 12px 0;letter-spacing:.5px}
+.cmd-row{display:flex;align-items:flex-start}
+.cmd-code{font-family:var(--mono);font-size:11.5px;color:var(--accent);padding:7px 12px 10px;flex:1;white-space:pre;overflow-x:auto;min-width:0;line-height:1.6}
+.cmd-copy-btn{
+  background:transparent;border:none;border-left:1px solid var(--border);
+  color:var(--fg2);padding:0 11px;cursor:pointer;font-size:13px;
+  display:flex;align-items:center;min-height:36px;flex-shrink:0;transition:color .15s,background .15s;
+}
+.cmd-copy-btn:hover{color:var(--accent);background:rgba(0,229,160,.06)}
+.cmd-copy-btn.copied{color:var(--accent)}
+
+.todo-list{display:flex;flex-direction:column;gap:9px}
+.todo-item{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.todo-item input[type=checkbox]{margin-top:2px;accent-color:var(--accent);width:14px;height:14px;cursor:pointer;flex-shrink:0}
+.todo-name{font-size:12px;font-weight:500}
+.todo-desc{font-size:11px;color:var(--fg2);margin-top:2px}
+
+.dot-live{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite;display:inline-block}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.alert{
+  background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);
+  border-radius:8px;padding:11px 14px;display:flex;align-items:flex-start;gap:9px;
+  font-size:12px;color:var(--warn);margin-top:10px;
+}
+
+.toast{
+  position:fixed;bottom:24px;right:24px;
+  background:var(--surface);border:1px solid var(--accent);color:var(--accent);
+  font-family:var(--mono);font-size:12px;padding:9px 14px;border-radius:8px;
+  opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:999;
+}
+.toast.show{opacity:1;transform:none}
+
+.logout-btn{
+  background:transparent;border:1.5px solid var(--border);color:var(--fg2);
+  padding:6px 14px;border-radius:8px;font-size:11px;cursor:pointer;transition:border-color .15s,color .15s;
+}
+.logout-btn:hover{border-color:var(--danger);color:var(--danger)}
+
+/* ── CONFIG WIZARD ── */
+.config-section{margin-bottom:20px}
+.config-section-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--accent);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid rgba(0,229,160,.2)}
+.svc-entry{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.svc-entry-title{font-size:12px;font-weight:600;color:var(--fg2);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.add-svc-btn{background:transparent;border:1.5px dashed var(--border);border-radius:10px;padding:10px;width:100%;color:var(--fg2);font-size:12px;cursor:pointer;transition:border-color .15s,color .15s;margin-top:4px}
+.add-svc-btn:hover{border-color:var(--accent);color:var(--accent)}
+.rm-svc-btn{background:transparent;border:none;color:var(--fg2);font-size:16px;cursor:pointer;margin-left:auto;transition:color .15s}
+.rm-svc-btn:hover{color:var(--danger)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════
+     SCREEN: CONFIG WIZARD (first run)
+══════════════════════════════════ -->
+<div class="screen" id="screen-config">
+  <div class="logo">🛡️</div>
+  <div class="title" id="cfg-title-preview">Private Server Panel</div>
+  <div class="subtitle">Configure your server — first run</div>
+
+  <div class="card" style="width:100%">
+    <div class="step-badge">⚙️ Step 0 — Server Configuration</div>
+    <p style="font-size:12px;color:var(--fg2);margin-bottom:18px">Fill in your server details. All data is stored locally in your browser — nothing is sent anywhere.</p>
+
+    <!-- Basic info -->
+    <div class="config-section">
+      <div class="config-section-title">🖥️ Server identity</div>
+      <div class="field">
+        <label>Server name</label>
+        <input type="text" id="cfg-name" placeholder="My Private Server" maxlength="40" oninput="previewTitle()">
+      </div>
+      <div class="field">
+        <label>Tailscale / VPN IP (optional)</label>
+        <input type="text" id="cfg-tailscale-ip" placeholder="100.x.y.z" maxlength="45">
+        <div class="field-hint">Leave empty if you don't use Tailscale or a VPN.</div>
+      </div>
+    </div>
+
+    <!-- Services -->
+    <div class="config-section">
+      <div class="config-section-title">🌐 Services</div>
+      <div id="services-container"></div>
+      <button class="add-svc-btn" onclick="addServiceEntry()">＋ Add service</button>
+    </div>
+
+    <!-- Language -->
+    <div class="config-section">
+      <div class="config-section-title">🌍 Language</div>
+      <div class="field">
+        <label>Interface language</label>
+        <select id="cfg-lang">
+          <option value="en">English</option>
+          <option value="it">Italiano</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="saveConfig()">✓ Save & continue to security setup</button>
+    <div class="status" id="cfg-status"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     SCREEN: SETUP (security)
+══════════════════════════════════ -->
+<div class="screen" id="screen-setup">
+  <div class="logo">🛡️</div>
+  <div class="title" id="setup-server-name">Private Server Panel</div>
+  <div class="subtitle" id="setup-subtitle">Security setup — first run</div>
+
+  <!-- STEP 1 -->
+  <div id="setup-step1" style="width:100%">
+    <div class="card">
+      <div class="step-badge">🔐 Security setup</div>
+      <div class="steps">
+        <div class="step"><div class="step-num">1</div><span id="step1-txt">Scan the QR code with <strong>Google Authenticator</strong></span></div>
+        <div class="step"><div class="step-num">2</div><span id="step2-txt">Choose a <strong>6-digit emergency PIN</strong></span></div>
+        <div class="step"><div class="step-num">3</div><span id="step3-txt">Register <strong>biometric login</strong> (optional)</span></div>
+      </div>
+      <button class="btn btn-primary" onclick="startSetup()" id="btn-start-setup">▶ Start setup</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: QR -->
+  <div id="setup-step2" style="width:100%;display:none">
+    <div class="card" style="text-align:center">
+      <div class="step-badge">📱 Step 1 of 3 — Authenticator</div>
+      <p style="font-size:13px;color:var(--fg2);margin-bottom:4px" id="qr-hint">Open <strong>Google Authenticator</strong> → ＋ → <strong>Scan QR code</strong></p>
+      <div class="qr-wrap"><div id="qr-canvas"></div></div>
+      <p style="font-size:11px;color:var(--fg2);margin-bottom:6px" id="manual-code-hint">Or enter the secret manually:</p>
+      <div class="secret-box" id="secret-display" onclick="copySecret()" title="Click to copy"></div>
+      <p style="font-size:10px;color:var(--fg2);margin-top:4px" id="save-secret-warn">⚠️ Save this secret in a safe place</p>
+      <div class="field" style="margin-top:20px;text-align:left">
+        <label id="verify-label">Verify — enter the 6-digit code from your Authenticator</label>
+        <input type="text" id="totp-verify-input" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off" class="code-input">
+      </div>
+      <button class="btn btn-primary" onclick="verifyTotpSetup()" id="btn-verify-totp">✓ Verify & continue</button>
+      <div class="status" id="setup-totp-status"></div>
+    </div>
+  </div>
+
+  <!-- STEP 3: PIN -->
+  <div id="setup-step3" style="width:100%;display:none">
+    <div class="card" style="text-align:center">
+      <div class="step-badge" id="step3-badge">🔢 Step 2 of 3 — Emergency PIN</div>
+      <p style="font-size:13px;color:var(--fg2);margin-bottom:16px" id="pin-hint">Choose a 6-digit PIN — used only if you lose access to your Authenticator</p>
+      <div id="pin-dots-setup" class="pin-dots"></div>
+      <div class="numpad" id="numpad-setup"></div>
+      <div class="status" id="setup-pin-status"></div>
+    </div>
+  </div>
+
+  <!-- STEP 4: confirm PIN -->
+  <div id="setup-step4" style="width:100%;display:none">
+    <div class="card" style="text-align:center">
+      <div class="step-badge" id="step4-badge">🔢 Confirm PIN</div>
+      <p style="font-size:13px;color:var(--fg2);margin-bottom:16px" id="confirm-pin-hint">Enter the PIN again to confirm</p>
+      <div id="pin-dots-confirm" class="pin-dots"></div>
+      <div class="numpad" id="numpad-confirm"></div>
+      <div class="status" id="setup-confirm-status"></div>
+    </div>
+  </div>
+
+  <!-- STEP 5: biometric -->
+  <div id="setup-step5" style="width:100%;display:none">
+    <div class="card" style="text-align:center">
+      <div class="step-badge" id="step5-badge">🫆 Step 3 of 3 — Biometric (optional)</div>
+      <div id="bio-available-block">
+        <p style="font-size:13px;color:var(--fg2);margin-bottom:20px" id="bio-hint">Register fingerprint or Face ID to log in with one touch</p>
+        <div style="font-size:48px;margin-bottom:16px">🫆</div>
+        <button class="btn btn-bio" onclick="registerBiometric()" id="btn-register-bio">Register biometric</button>
+      </div>
+      <div id="bio-unavailable-block" style="display:none">
+        <div style="font-size:40px;margin-bottom:12px">🔒</div>
+        <p style="font-size:13px;color:var(--warn);margin-bottom:8px" id="bio-na-title"><strong>Biometric not available</strong></p>
+        <p style="font-size:12px;color:var(--fg2);margin-bottom:20px" id="bio-na-desc">WebAuthn requires HTTPS with a valid certificate.<br>Open the panel via <code style="background:var(--surface2);padding:2px 6px;border-radius:4px">http://localhost</code> or use TOTP + PIN only.</p>
+      </div>
+      <button class="btn btn-ghost" onclick="skipBiometric()" id="btn-skip-bio">Continue — I'll use TOTP and PIN</button>
+      <div class="status" id="setup-bio-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     SCREEN: LOGIN
+══════════════════════════════════ -->
+<div class="screen" id="screen-login">
+  <div class="logo">🛡️</div>
+  <div class="title" id="login-server-name">Private Server Panel</div>
+  <div class="subtitle" id="login-subtitle">Secure access</div>
+
+  <div class="card" id="login-card" style="text-align:center">
+    <div id="bio-section" style="display:none;margin-bottom:20px">
+      <div style="font-size:40px;margin-bottom:10px">🫆</div>
+      <button class="btn btn-bio" onclick="loginBiometric()" id="btn-bio-login">Sign in with biometric</button>
+      <div style="display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--fg2);font-size:12px">
+        <div style="flex:1;height:1px;background:var(--border)"></div><span id="or-txt">or</span><div style="flex:1;height:1px;background:var(--border)"></div>
+      </div>
+    </div>
+    <div id="totp-section">
+      <p style="font-size:12px;color:var(--fg2);margin-bottom:10px" id="totp-login-hint">Code from <strong>Google Authenticator</strong></p>
+      <div class="field">
+        <input type="text" id="totp-login-input" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off" class="code-input" onkeydown="if(event.key==='Enter')loginTotp()">
+      </div>
+      <button class="btn btn-primary" onclick="loginTotp()" id="btn-login-totp">🔓 Sign in</button>
+    </div>
+    <div class="attempt-dots" id="attempt-dots"></div>
+    <div class="status" id="login-status"></div>
+    <button class="btn btn-ghost" id="pin-toggle-btn" onclick="showPinLogin()">Use emergency PIN</button>
+  </div>
+
+  <div class="card" id="pin-login-card" style="display:none;text-align:center;margin-top:12px">
+    <p style="font-size:12px;color:var(--fg2);margin-bottom:12px" id="emergency-pin-txt">🔢 Emergency PIN</p>
+    <div id="pin-dots-login" class="pin-dots"></div>
+    <div class="numpad" id="numpad-login"></div>
+    <div class="status" id="pin-login-status"></div>
+    <button class="btn btn-ghost" onclick="hidePinLogin()" id="btn-back-totp">← Back to Authenticator</button>
+  </div>
+
+  <div class="card" id="lockout-card" style="display:none;text-align:center">
+    <div style="font-size:40px;margin-bottom:12px">🔒</div>
+    <div style="font-size:15px;font-weight:600;color:var(--danger);margin-bottom:8px" id="locked-title">Access locked</div>
+    <div style="font-size:13px;color:var(--fg2);margin-bottom:16px" id="locked-desc">Too many failed attempts. Try again in:</div>
+    <div style="font-family:var(--mono);font-size:36px;font-weight:700;color:var(--danger)" id="lockout-timer">3:00</div>
+    <div class="lockout-bar"><div class="lockout-fill" id="lockout-fill" style="width:100%"></div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     SCREEN: DASHBOARD
+══════════════════════════════════ -->
+<div class="screen" id="screen-dashboard">
+  <!-- Header -->
+  <div class="dash-header" style="width:100%">
+    <div class="dash-logo">
+      <div class="shield-sm">🛡️</div>
+      <div>
+        <div class="dash-title" id="dash-server-name">Private Server Panel</div>
+        <div class="dash-sub" id="dash-subtitle">Control panel</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="dash-time" id="dash-clock">--:--:--</div>
+      <button class="logout-btn" onclick="logout()" id="btn-logout">🔒 Sign out</button>
+    </div>
+  </div>
+
+  <!-- Info pills -->
+  <div class="info-row" style="width:100%" id="info-pills"></div>
+
+  <!-- Services -->
+  <div class="section-label" style="width:100%" id="lbl-services">🌐 Services</div>
+  <div class="grid" style="width:100%" id="services-grid"></div>
+
+  <!-- Docker commands -->
+  <div class="section-label" style="width:100%" id="lbl-docker">⚡ Docker commands</div>
+  <div class="grid" style="width:100%" id="docker-grid"></div>
+
+  <!-- Quick commands -->
+  <div class="section-label" style="width:100%" id="lbl-quick">🛠️ Quick commands</div>
+  <div class="grid-3" style="width:100%" id="quick-grid"></div>
+
+  <!-- To-do -->
+  <div class="section-label" style="width:100%" id="lbl-todo">📋 To-do</div>
+  <div class="card" style="width:100%">
+    <div class="todo-list" id="todo-list"></div>
+  </div>
+
+  <!-- Edit config -->
+  <div style="width:100%;margin-top:14px">
+    <button class="btn btn-ghost" onclick="editConfig()" style="width:auto;padding:8px 16px">⚙️ Edit configuration</button>
+  </div>
+
+  <!-- Footer -->
+  <div style="width:100%;margin-top:28px;padding-top:16px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+    <div style="font-size:11px;color:var(--fg2)"><strong style="color:var(--accent);font-family:var(--mono)" id="footer-name">Private Server Panel</strong> — free, yours, private</div>
+    <div style="font-size:11px;color:var(--fg2);display:flex;align-items:center;gap:6px" id="footer-ip"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">✓ Copied!</div>
+
+<script>
+/* ══════════════════════════════════
+   QR CODE WRAPPER
+══════════════════════════════════ */
+window.renderQR = function(text, container) {
+  container.innerHTML = '';
+  try {
+    new QRCode(container, {text, width:200, height:200, colorDark:'#000000', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.M});
+  } catch(e) { container.textContent = 'QR error: ' + e.message; }
+};
+
+/* ══════════════════════════════════
+   TOTP — RFC 6238 pure JS
+══════════════════════════════════ */
+function base32Decode(s){
+  const alpha='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  s=s.toUpperCase().replace(/=+$/,'');
+  let bits=0,val=0;const output=[];
+  for(const c of s){const idx=alpha.indexOf(c);if(idx<0)continue;val=(val<<5)|idx;bits+=5;if(bits>=8){output.push((val>>>(bits-8))&255);bits-=8}}
+  return output;
+}
+function base32Encode(bytes){
+  const alpha='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits=0,val=0,out='';
+  for(const b of bytes){val=(val<<8)|b;bits+=8;while(bits>=5){out+=alpha[(val>>>(bits-5))&31];bits-=5}}
+  if(bits>0)out+=alpha[(val<<(5-bits))&31];
+  return out;
+}
+function sha1(msgBytes){
+  function rotl(n,s){return(n<<s)|(n>>>(32-s))}
+  let h0=0x67452301,h1=0xEFCDAB89,h2=0x98BADCFE,h3=0x10325476,h4=0xC3D2E1F0;
+  const ml=msgBytes.length*8;
+  msgBytes.push(0x80);while(msgBytes.length%64!==56)msgBytes.push(0);
+  for(let i=7;i>=0;i--)msgBytes.push((ml/Math.pow(2,i*8))&0xff);
+  for(let i=0;i<msgBytes.length;i+=64){
+    const w=[];
+    for(let j=0;j<16;j++)w[j]=(msgBytes[i+j*4]<<24)|(msgBytes[i+j*4+1]<<16)|(msgBytes[i+j*4+2]<<8)|msgBytes[i+j*4+3];
+    for(let j=16;j<80;j++)w[j]=rotl(w[j-3]^w[j-8]^w[j-14]^w[j-16],1);
+    let a=h0,b=h1,c=h2,d=h3,e=h4;
+    for(let j=0;j<80;j++){
+      let f,k;
+      if(j<20){f=(b&c)|((~b)&d);k=0x5A827999}
+      else if(j<40){f=b^c^d;k=0x6ED9EBA1}
+      else if(j<60){f=(b&c)|(b&d)|(c&d);k=0x8F1BBCDC}
+      else{f=b^c^d;k=0xCA62C1D6}
+      const temp=(rotl(a,5)+f+e+k+w[j])>>>0;
+      e=d;d=c;c=rotl(b,30);b=a;a=temp;
+    }
+    h0=(h0+a)>>>0;h1=(h1+b)>>>0;h2=(h2+c)>>>0;h3=(h3+d)>>>0;h4=(h4+e)>>>0;
+  }
+  const r=[];for(const h of[h0,h1,h2,h3,h4])for(let i=3;i>=0;i--)r.push((h>>>(i*8))&0xff);
+  return r;
+}
+function hmacSha1(keyBytes,msgBytes){
+  const BS=64;
+  if(keyBytes.length>BS)keyBytes=sha1([...keyBytes]);
+  while(keyBytes.length<BS)keyBytes.push(0);
+  const ipad=keyBytes.map(b=>b^0x36),opad=keyBytes.map(b=>b^0x5c);
+  return sha1([...opad,...sha1([...ipad,...msgBytes])]);
+}
+function computeTotp(secret,timeOverride){
+  const keyBytes=base32Decode(secret);
+  const epoch=timeOverride!=null?timeOverride:Math.floor(Date.now()/1000);
+  // BigInt for precise 8-byte big-endian counter encoding
+  let ctr=BigInt(Math.floor(epoch/30));
+  const msg=[];
+  for(let i=7;i>=0;i--){msg.push(Number(ctr&0xffn));ctr>>=8n;}
+  msg.reverse();
+  const hash=hmacSha1([...keyBytes],[...msg]);
+  const off=hash[hash.length-1]&0xf;
+  const code=((hash[off]&0x7f)<<24|(hash[off+1]&0xff)<<16|(hash[off+2]&0xff)<<8|(hash[off+3]&0xff))%1000000;
+  return String(code).padStart(6,'0');
+}
+function verifyTotp(secret,code,drift=1){
+  const now=Math.floor(Date.now()/1000);
+  for(let i=-drift;i<=drift;i++){if(computeTotp(secret,now+i*30)===code)return true;}
+  return false;
+}
+function generateSecret(){
+  const bytes=new Uint8Array(20);crypto.getRandomValues(bytes);return base32Encode(Array.from(bytes));
+}
+
+/* ══════════════════════════════════
+   SHA-256 (PIN hashing)
+══════════════════════════════════ */
+function sha256(str){
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const enc=new TextEncoder();const data=[...enc.encode(str)];
+  data.push(0x80);while(data.length%64!==56)data.push(0);
+  const ml=enc.encode(str).length*8;for(let i=7;i>=0;i--)data.push((ml/Math.pow(2,i*8))&0xff);
+  let[h0,h1,h2,h3,h4,h5,h6,h7]=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const r=(n,b)=>(n>>>b)|(n<<(32-b));
+  for(let i=0;i<data.length;i+=64){
+    const w=[];
+    for(let j=0;j<16;j++)w[j]=(data[i+j*4]<<24)|(data[i+j*4+1]<<16)|(data[i+j*4+2]<<8)|data[i+j*4+3];
+    for(let j=16;j<64;j++){const s0=(r(w[j-15],7)^r(w[j-15],18)^(w[j-15]>>>3))|0;const s1=(r(w[j-2],17)^r(w[j-2],19)^(w[j-2]>>>10))|0;w[j]=(w[j-16]+s0+w[j-7]+s1)|0}
+    let[a,b,c,d,e,f,g,h]=[h0,h1,h2,h3,h4,h5,h6,h7];
+    for(let j=0;j<64;j++){
+      const S1=(r(e,6)^r(e,11)^r(e,25))|0,ch=((e&f)^(~e&g))|0,t1=(h+S1+ch+K[j]+w[j])|0;
+      const S0=(r(a,2)^r(a,13)^r(a,22))|0,maj=((a&b)^(a&c)^(b&c))|0,t2=(S0+maj)|0;
+      h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;
+    }
+    h0=(h0+a)|0;h1=(h1+b)|0;h2=(h2+c)|0;h3=(h3+d)|0;h4=(h4+e)|0;h5=(h5+f)|0;h6=(h6+g)|0;h7=(h7+h)|0;
+  }
+  return[h0,h1,h2,h3,h4,h5,h6,h7].map(h=>(h>>>0).toString(16).padStart(8,'0')).join('');
+}
+function hashPin(pin){return sha256('PSP_PIN_SALT_v1_'+pin);}
+
+/* ══════════════════════════════════
+   STORAGE
+══════════════════════════════════ */
+const STORE_KEY='psp_state_v1';
+const CFG_KEY='psp_config_v1';
+function saveState(state){try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}catch(e){}}
+function loadState(){try{const r=localStorage.getItem(STORE_KEY);return r?JSON.parse(r):null}catch(e){return null}}
+function saveConfig(cfg){try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg))}catch(e){}}
+function loadConfig(){try{const r=localStorage.getItem(CFG_KEY);return r?JSON.parse(r):null}catch(e){return null}}
+
+/* ══════════════════════════════════
+   APP STATE
+══════════════════════════════════ */
+let APP={
+  secret:null,pinHash:null,bioRegistered:false,bioCredId:null,
+  attempts:0,maxAttempts:3,lockedUntil:0
+};
+let CFG={name:'Private Server Panel',tailscaleIp:'',services:[],lang:'en'};
+let tempPin='',tempPinConfirm='',activePin='',pinTarget='';
+let lockoutTimer=null;
+
+/* ══════════════════════════════════
+   I18N
+══════════════════════════════════ */
+const LANG={
+  en:{
+    setupSubtitle:'Security setup — first run',
+    loginSubtitle:'Secure access',
+    dashSubtitle:'Control panel',
+    step1:'Scan the QR code with <strong>Google Authenticator</strong>',
+    step2:'Choose a <strong>6-digit emergency PIN</strong>',
+    step3:'Register <strong>biometric login</strong> (optional)',
+    btnStart:'▶ Start setup',
+    qrHint:'Open <strong>Google Authenticator</strong> → ＋ → <strong>Scan QR code</strong>',
+    manualHint:'Or enter the secret manually:',
+    saveSecretWarn:'⚠️ Save this secret in a safe place',
+    verifyLabel:'Verify — enter the 6-digit code from your Authenticator',
+    btnVerify:'✓ Verify & continue',
+    step3Badge:'🔢 Step 2 of 3 — Emergency PIN',
+    pinHint:'Choose a 6-digit PIN — used only if you lose access to your Authenticator',
+    step4Badge:'🔢 Confirm PIN',
+    confirmPinHint:'Enter the PIN again to confirm',
+    step5Badge:'🫆 Step 3 of 3 — Biometric (optional)',
+    bioHint:'Register fingerprint or Face ID to log in with one touch',
+    btnRegBio:'Register biometric',
+    bioNaTitle:'<strong>Biometric not available</strong>',
+    bioNaDesc:'WebAuthn requires HTTPS with a valid certificate.<br>Open the panel via <code style="background:var(--surface2);padding:2px 6px;border-radius:4px">http://localhost</code> or use TOTP + PIN only.',
+    btnSkipBio:'Continue — I\'ll use TOTP and PIN',
+    btnBioLogin:'Sign in with biometric',
+    or:'or',
+    totpLoginHint:'Code from <strong>Google Authenticator</strong>',
+    btnLoginTotp:'🔓 Sign in',
+    pinToggleBtn:'Use emergency PIN',
+    emergencyPinTxt:'🔢 Emergency PIN',
+    btnBackTotp:'← Back to Authenticator',
+    lockedTitle:'Access locked',
+    lockedDesc:'Too many failed attempts. Try again in:',
+    btnLogout:'🔒 Sign out',
+    lblServices:'🌐 Services',
+    lblDocker:'⚡ Docker commands',
+    lblQuick:'🛠️ Quick commands',
+    lblTodo:'📋 To-do',
+    footerSuffix:'— free, yours, private',
+    start:'Start',stop:'Stop',
+    openBtn:'Open',adminBtn:'Open Admin →',
+    sslWarn:'<strong>Self-signed SSL:</strong> when opening Vaultwarden, your browser will show a security warning. Click "Advanced" → "Proceed to site".',
+    cpDir:'Docker folder',
+    logCmd:'Logs',
+    todoGeneric:[
+      {name:'Create Backups folder',desc:'Dedicated folder for backups — recommended before anything else',id:'td0'},
+      {name:'Enable automatic updates',desc:'Keep your OS and Docker images updated',id:'td1'},
+      {name:'Test mobile access via VPN',desc:'Verify you can reach all services over your VPN',id:'td2'},
+      {name:'Configure service autostart',desc:'Set up Docker Compose services to start with the system',id:'td3'},
+      {name:'Set up automatic backup',desc:'Schedule periodic backups of your data',id:'td4'}
+    ]
+  },
+  it:{
+    setupSubtitle:'Setup sicurezza — primo avvio',
+    loginSubtitle:'Accesso sicuro',
+    dashSubtitle:'Pannello di controllo',
+    step1:'Scansiona il QR code con <strong>Google Authenticator</strong>',
+    step2:'Scegli un <strong>PIN a 6 cifre</strong> di emergenza',
+    step3:'Registra il tuo <strong>accesso biometrico</strong> (opzionale)',
+    btnStart:'▶ Inizia setup',
+    qrHint:'Apri <strong>Google Authenticator</strong> → ＋ → <strong>Scansiona QR code</strong>',
+    manualHint:'Oppure inserisci il codice manualmente:',
+    saveSecretWarn:'⚠️ Salva questo codice in un posto sicuro',
+    verifyLabel:'Verifica — inserisci il codice a 6 cifre da Google Authenticator',
+    btnVerify:'✓ Verifica e continua',
+    step3Badge:'🔢 Passo 2 di 3 — PIN di emergenza',
+    pinHint:'Scegli un PIN a 6 cifre — usato solo se perdi l\'accesso a Google Authenticator',
+    step4Badge:'🔢 Conferma PIN',
+    confirmPinHint:'Inserisci di nuovo il PIN per confermare',
+    step5Badge:'🫆 Passo 3 di 3 — Biometrico (opzionale)',
+    bioHint:'Registra impronta digitale o Face ID per accedere con un tocco',
+    btnRegBio:'Registra biometrico',
+    bioNaTitle:'<strong>Biometrico non disponibile</strong>',
+    bioNaDesc:'WebAuthn richiede HTTPS con certificato valido.<br>Apri il pannello tramite <code style="background:var(--surface2);padding:2px 6px;border-radius:4px">http://localhost</code> oppure usa solo TOTP + PIN.',
+    btnSkipBio:'Continua — userò TOTP e PIN',
+    btnBioLogin:'Accedi con biometrico',
+    or:'oppure',
+    totpLoginHint:'Codice da <strong>Google Authenticator</strong>',
+    btnLoginTotp:'🔓 Accedi',
+    pinToggleBtn:'Usa PIN di emergenza',
+    emergencyPinTxt:'🔢 PIN di emergenza',
+    btnBackTotp:'← Torna a Google Authenticator',
+    lockedTitle:'Accesso bloccato',
+    lockedDesc:'Troppi tentativi falliti. Riprova tra:',
+    btnLogout:'🔒 Esci',
+    lblServices:'🌐 Servizi',
+    lblDocker:'⚡ Comandi Docker',
+    lblQuick:'🛠️ Comandi rapidi',
+    lblTodo:'📋 Da fare',
+    footerSuffix:'— tutto gratuito, tutto tuo, tutto privato',
+    start:'Avvia',stop:'Ferma',
+    openBtn:'Apri',adminBtn:'Apri Admin →',
+    sslWarn:'<strong>SSL self-signed:</strong> aprendo Vaultwarden, Chrome mostra un avviso. Clicca "Avanzate" → "Vai al sito".',
+    cpDir:'Cartella Docker',
+    logCmd:'Log',
+    todoGeneric:[
+      {name:'Creare cartella Backups',desc:'Cartella dedicata per i backup — consigliata prima di tutto',id:'td0'},
+      {name:'Abilitare aggiornamenti automatici',desc:'Mantieni il sistema operativo e le immagini Docker aggiornate',id:'td1'},
+      {name:'Testare accesso mobile via VPN',desc:'Verifica di raggiungere tutti i servizi dalla VPN',id:'td2'},
+      {name:'Configurare autostart dei servizi',desc:'Avviare Docker Compose automaticamente con il sistema',id:'td3'},
+      {name:'Configurare backup automatico',desc:'Pianifica backup periodici dei tuoi dati',id:'td4'}
+    ]
+  }
+};
+function t(key){return(LANG[CFG.lang]||LANG.en)[key]||key;}
+
+/* ══════════════════════════════════
+   SCREENS
+══════════════════════════════════ */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ══════════════════════════════════
+   CONFIG WIZARD
+══════════════════════════════════ */
+let serviceCount=0;
+function addServiceEntry(svc){
+  const idx=serviceCount++;
+  const name=svc?svc.name:'';
+  const icon=svc?svc.icon:'📦';
+  const localUrl=svc?svc.localUrl:'';
+  const vpnUrl=svc?svc.vpnUrl:'';
+  const desc=svc?svc.desc:'';
+  const composeDir=svc?svc.composeDir:'';
+  const containerName=svc?svc.containerName:'';
+  const proto=svc?svc.proto:'http';
+  const container=document.getElementById('services-container');
+  const div=document.createElement('div');
+  div.className='svc-entry';
+  div.id='svc-entry-'+idx;
+  div.innerHTML=`
+    <div class="svc-entry-title">
+      <span>Service ${idx+1}</span>
+      <button class="rm-svc-btn" onclick="document.getElementById('svc-entry-${idx}').remove()">✕</button>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Icon (emoji)</label><input type="text" id="svc-${idx}-icon" value="${icon}" maxlength="4" placeholder="📦"></div>
+      <div class="field"><label>Protocol</label>
+        <select id="svc-${idx}-proto">
+          <option value="http" ${proto==='http'?'selected':''}>HTTP</option>
+          <option value="https" ${proto==='https'?'selected':''}>HTTPS</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Service name</label><input type="text" id="svc-${idx}-name" value="${name}" placeholder="Nextcloud" maxlength="30"></div>
+    <div class="field"><label>Description</label><input type="text" id="svc-${idx}-desc" value="${desc}" placeholder="Private cloud, files and photos" maxlength="60"></div>
+    <div class="field"><label>Local URL</label><input type="text" id="svc-${idx}-local" value="${localUrl}" placeholder="http://localhost:8181"></div>
+    <div class="field"><label>VPN URL (optional)</label><input type="text" id="svc-${idx}-vpn" value="${vpnUrl}" placeholder="http://100.x.y.z:8181"></div>
+    <div class="field"><label>Docker Compose folder (optional)</label><input type="text" id="svc-${idx}-dir" value="${composeDir}" placeholder="C:\\MyServer\\Nextcloud"></div>
+    <div class="field"><label>Container name (optional)</label><input type="text" id="svc-${idx}-cname" value="${containerName}" placeholder="nextcloud-app"></div>
+  `;
+  container.appendChild(div);
+}
+function collectServices(){
+  const svcs=[];
+  for(let i=0;i<serviceCount;i++){
+    const el=document.getElementById('svc-entry-'+i);
+    if(!el)continue;
+    const name=(document.getElementById('svc-'+i+'-name')||{}).value||'';
+    if(!name.trim())continue;
+    svcs.push({
+      icon:(document.getElementById('svc-'+i+'-icon')||{}).value||'📦',
+      proto:(document.getElementById('svc-'+i+'-proto')||{}).value||'http',
+      name:name.trim(),
+      desc:(document.getElementById('svc-'+i+'-desc')||{}).value||'',
+      localUrl:(document.getElementById('svc-'+i+'-local')||{}).value||'',
+      vpnUrl:(document.getElementById('svc-'+i+'-vpn')||{}).value||'',
+      composeDir:(document.getElementById('svc-'+i+'-dir')||{}).value||'',
+      containerName:(document.getElementById('svc-'+i+'-cname')||{}).value||''
+    });
+  }
+  return svcs;
+}
+function saveConfig(){
+  const name=(document.getElementById('cfg-name').value||'').trim()||'Private Server Panel';
+  const tailscaleIp=(document.getElementById('cfg-tailscale-ip').value||'').trim();
+  const lang=document.getElementById('cfg-lang').value||'en';
+  const services=collectServices();
+  CFG={name,tailscaleIp,services,lang};
+  saveConfig(CFG);
+  // start security setup
+  applyLang();
+  showScreen('screen-setup');
+}
+function saveConfig(cfg){try{localStorage.setItem(CFG_KEY,JSON.stringify(cfg))}catch(e){}}
+function previewTitle(){
+  const v=(document.getElementById('cfg-name').value||'').trim()||'Private Server Panel';
+  document.getElementById('cfg-title-preview').textContent=v;
+}
+function editConfig(){
+  // repopulate wizard from CFG
+  serviceCount=0;
+  document.getElementById('cfg-name').value=CFG.name;
+  document.getElementById('cfg-tailscale-ip').value=CFG.tailscaleIp||'';
+  document.getElementById('cfg-lang').value=CFG.lang||'en';
+  document.getElementById('services-container').innerHTML='';
+  serviceCount=0;
+  (CFG.services||[]).forEach(s=>addServiceEntry(s));
+  showScreen('screen-config');
+}
+
+/* ══════════════════════════════════
+   APPLY LANGUAGE
+══════════════════════════════════ */
+function applyLang(){
+  const L=LANG[CFG.lang]||LANG.en;
+  document.documentElement.lang=CFG.lang;
+  const name=CFG.name||'Private Server Panel';
+  // setup
+  setText('setup-server-name',name);
+  setText('setup-subtitle',L.setupSubtitle);
+  setHTML('step1-txt',L.step1);setHTML('step2-txt',L.step2);setHTML('step3-txt',L.step3);
+  setText('btn-start-setup',L.btnStart);
+  setHTML('qr-hint',L.qrHint);setText('manual-code-hint',L.manualHint);
+  setText('save-secret-warn',L.saveSecretWarn);setText('verify-label',L.verifyLabel);
+  setText('btn-verify-totp',L.btnVerify);
+  setText('step3-badge',L.step3Badge);setText('pin-hint',L.pinHint);
+  setText('step4-badge',L.step4Badge);setText('confirm-pin-hint',L.confirmPinHint);
+  setText('step5-badge',L.step5Badge);setText('bio-hint',L.bioHint);
+  setText('btn-register-bio',L.btnRegBio);
+  setHTML('bio-na-title',L.bioNaTitle);setHTML('bio-na-desc',L.bioNaDesc);
+  setText('btn-skip-bio',L.btnSkipBio);
+  // login
+  setText('login-server-name',name);setText('login-subtitle',L.loginSubtitle);
+  setText('btn-bio-login',L.btnBioLogin);setText('or-txt',L.or);
+  setHTML('totp-login-hint',L.totpLoginHint);setText('btn-login-totp',L.btnLoginTotp);
+  setText('pin-toggle-btn',L.pinToggleBtn);setText('emergency-pin-txt',L.emergencyPinTxt);
+  setText('btn-back-totp',L.btnBackTotp);
+  setText('locked-title',L.lockedTitle);setText('locked-desc',L.lockedDesc);
+  // dashboard header
+  setText('dash-server-name',name);setText('dash-subtitle',L.dashSubtitle);
+  setText('btn-logout',L.btnLogout);
+  setText('lbl-services',L.lblServices);setText('lbl-docker',L.lblDocker);
+  setText('lbl-quick',L.lblQuick);setText('lbl-todo',L.lblTodo);
+  setText('footer-name',name);
+  // footer IP
+  const fip=document.getElementById('footer-ip');
+  if(fip){
+    if(CFG.tailscaleIp){fip.innerHTML=`<span class="dot-live"></span>Tailscale: ${CFG.tailscaleIp}`;}
+    else{fip.innerHTML='';}
+  }
+}
+function setText(id,val){const e=document.getElementById(id);if(e)e.textContent=val;}
+function setHTML(id,val){const e=document.getElementById(id);if(e)e.innerHTML=val;}
+
+/* ══════════════════════════════════
+   DASHBOARD BUILD
+══════════════════════════════════ */
+function buildDashboard(){
+  const L=LANG[CFG.lang]||LANG.en;
+  applyLang();
+  // Info pills
+  const pills=document.getElementById('info-pills');
+  if(pills){
+    let html='';
+    if(CFG.tailscaleIp)html+=pill('Tailscale IP',CFG.tailscaleIp,'info-blue');
+    (CFG.services||[]).forEach(s=>{
+      const proto=s.proto==='https'?'HTTPS':'HTTP';
+      html+=pill(s.name,proto+' ✓','info-green');
+    });
+    pills.innerHTML=html||'<div class="info-pill"><div class="info-label">Status</div><div class="info-value info-green">Online</div></div>';
+  }
+  // Services grid
+  const sg=document.getElementById('services-grid');
+  if(sg){
+    if((CFG.services||[]).length===0){
+      sg.innerHTML='<p style="color:var(--fg2);font-size:13px;padding:12px 0">No services configured. <button onclick="editConfig()" style="background:transparent;border:none;color:var(--accent);cursor:pointer;font-size:13px">Add services →</button></p>';
+    } else {
+      sg.innerHTML=(CFG.services||[]).map(s=>{
+        const isHttps=s.proto==='https';
+        const badgeClass=isHttps?'badge-green':'badge-blue';
+        const badgeLabel=isHttps?'HTTPS':'HTTP';
+        const btnClass=isHttps?'open-primary':'open-secondary';
+        const urlLocal=s.localUrl||'';
+        const urlVpn=(s.vpnUrl&&CFG.tailscaleIp)?s.vpnUrl:'';
+        const urlVpnDyn=urlVpn.replace(/{ip}/g,CFG.tailscaleIp||'');
+        const iconClass=isHttps?'icon-green':'icon-blue';
+        const openUrl=urlLocal||urlVpnDyn;
+        let urls='';
+        if(urlLocal)urls+=`<div class="url-row"><span>${urlLocal}</span><button class="copy-btn" onclick="cp('${urlLocal}')">📋</button></div>`;
+        if(urlVpnDyn)urls+=`<div class="url-row"><span>${urlVpnDyn}</span><button class="copy-btn" onclick="cp('${urlVpnDyn}')">📋</button></div>`;
+        const openHref=openUrl?`<a href="${openUrl}" target="_blank" class="open-btn ${btnClass}">${L.openBtn} ${s.name} →</a>`:'';
+        return `<div class="svc-card">
+          <div class="svc-top"><div class="svc-icon ${iconClass}">${s.icon||'📦'}</div><span class="badge ${badgeClass}">${badgeLabel}</span></div>
+          <div><div class="svc-name">${s.name}</div><div class="svc-desc">${s.desc||''}</div></div>
+          ${urls}${openHref}
+        </div>`;
+      }).join('');
+      // SSL warning if any HTTPS
+      if((CFG.services||[]).some(s=>s.proto==='https')){
+        const alertDiv=document.createElement('div');
+        alertDiv.className='alert';alertDiv.style.width='100%';alertDiv.style.marginTop='10px';
+        alertDiv.innerHTML=`<span>⚠️</span><span>${L.sslWarn}</span>`;
+        sg.after(alertDiv);
+      }
+    }
+  }
+  // Docker grid
+  const dg=document.getElementById('docker-grid');
+  if(dg){
+    const svcsWithDir=(CFG.services||[]).filter(s=>s.composeDir);
+    if(svcsWithDir.length===0){
+      dg.innerHTML='<p style="color:var(--fg2);font-size:13px;padding:12px 0">No Docker Compose folders configured. <button onclick="editConfig()" style="background:transparent;border:none;color:var(--accent);cursor:pointer;font-size:13px">Configure →</button></p>';
+    } else {
+      const startCard=svcsWithDir.map(s=>{
+        const cmd=`cd ${s.composeDir}\ndocker compose up -d`;
+        return `<div class="cmd-block"><div class="cmd-lbl">${s.name}</div><div class="cmd-row"><pre class="cmd-code">${cmd}</pre><button class="cmd-copy-btn" onclick="cpCmd(this,${JSON.stringify(cmd)})">📋</button></div></div>`;
+      }).join('');
+      const stopCard=svcsWithDir.map(s=>{
+        const cmd=`cd ${s.composeDir}\ndocker compose down`;
+        return `<div class="cmd-block"><div class="cmd-lbl">${s.name}</div><div class="cmd-row"><pre class="cmd-code">${cmd}</pre><button class="cmd-copy-btn" onclick="cpCmd(this,${JSON.stringify(cmd)})">📋</button></div></div>`;
+      }).join('');
+      dg.innerHTML=`
+        <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><span style="font-size:11px;font-weight:600;text-transform:uppercase;color:var(--fg2);letter-spacing:.8px">▶ ${L.start}</span><span class="badge badge-green">START</span></div>${startCard}</div>
+        <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><span style="font-size:11px;font-weight:600;text-transform:uppercase;color:var(--fg2);letter-spacing:.8px">⏹ ${L.stop}</span><span class="badge badge-warn">STOP</span></div>${stopCard}</div>
+      `;
+    }
+  }
+  // Quick commands
+  const qg=document.getElementById('quick-grid');
+  if(qg){
+    const svcsWithLog=(CFG.services||[]).filter(s=>s.containerName);
+    let cards=`<div class="card"><div style="font-size:10px;font-weight:600;text-transform:uppercase;color:var(--fg2);letter-spacing:.8px;margin-bottom:8px">Container status</div><div class="cmd-block"><div class="cmd-row"><pre class="cmd-code">docker ps</pre><button class="cmd-copy-btn" onclick="cpCmd(this,'docker ps')">📋</button></div></div></div>`;
+    svcsWithLog.slice(0,2).forEach(s=>{
+      const cmd=`docker logs ${s.containerName} --tail 50`;
+      cards+=`<div class="card"><div style="font-size:10px;font-weight:600;text-transform:uppercase;color:var(--fg2);letter-spacing:.8px;margin-bottom:8px">${L.logCmd} ${s.name}</div><div class="cmd-block"><div class="cmd-row"><pre class="cmd-code">${cmd}</pre><button class="cmd-copy-btn" onclick="cpCmd(this,${JSON.stringify(cmd)})">📋</button></div></div></div>`;
+    });
+    qg.innerHTML=cards;
+  }
+  // To-do
+  const tl=document.getElementById('todo-list');
+  if(tl){
+    const todos=L.todoGeneric;
+    tl.innerHTML=todos.map((td,i)=>`
+      <label class="todo-item">
+        <input type="checkbox" id="${td.id}" onchange="saveTodoCb()">
+        <div><div class="todo-name">${td.name}</div><div class="todo-desc">${td.desc}</div></div>
+      </label>
+    `).join('');
+    // restore checkbox state
+    const saved=getTodoCbs();
+    todos.forEach(td=>{const el=document.getElementById(td.id);if(el&&saved[td.id])el.checked=true;});
+  }
+}
+function pill(label,value,cls){
+  return `<div class="info-pill"><div class="info-label">${label}</div><div class="info-value ${cls}">${value}</div></div>`;
+}
+function getTodoCbs(){try{const r=localStorage.getItem('psp_todos');return r?JSON.parse(r):{}}catch(e){return{}}}
+function saveTodoCb(){
+  const L=LANG[CFG.lang]||LANG.en;const state={};
+  (L.todoGeneric||[]).forEach(td=>{const el=document.getElementById(td.id);if(el)state[td.id]=el.checked;});
+  try{localStorage.setItem('psp_todos',JSON.stringify(state))}catch(e){}
+}
+
+/* ══════════════════════════════════
+   CLOCK
+══════════════════════════════════ */
+function startClock(){
+  function tick(){const e=document.getElementById('dash-clock');if(e)e.textContent=new Date().toLocaleTimeString();}
+  tick();setInterval(tick,1000);
+}
+
+/* ══════════════════════════════════
+   SETUP FLOW
+══════════════════════════════════ */
+function startSetup(){
+  const secret=generateSecret();
+  APP.secret=secret;
+  document.getElementById('setup-step1').style.display='none';
+  document.getElementById('setup-step2').style.display='block';
+  document.getElementById('secret-display').textContent=secret;
+  const issuer=encodeURIComponent(CFG.name||'PrivateServerPanel');
+  const account=encodeURIComponent('admin@psp');
+  const uri=`otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
+  renderQR(uri,document.getElementById('qr-canvas'));
+}
+function copySecret(){cp(APP.secret);}
+function verifyTotpSetup(){
+  const code=(document.getElementById('totp-verify-input').value||'').trim();
+  const st=document.getElementById('setup-totp-status');
+  if(code.length!==6){st.className='status err';st.textContent='Enter 6 digits';return}
+  const ok=verifyTotp(APP.secret,code);
+  if(ok){
+    st.className='status ok';st.textContent='✓ Correct!';
+    setTimeout(()=>{
+      document.getElementById('setup-step2').style.display='none';
+      document.getElementById('setup-step3').style.display='block';
+      buildNumpad('numpad-setup','pin-dots-setup',6,onSetupPinDigit,'setup');
+    },700);
+  } else {
+    const inp=document.getElementById('totp-verify-input');
+    inp.classList.add('error');setTimeout(()=>inp.classList.remove('error'),400);
+    st.className='status err';st.textContent='Invalid code — wait for the next one and try again';
+  }
+}
+
+/* ══════════════════════════════════
+   NUMPAD
+══════════════════════════════════ */
+function buildNumpad(containerId,dotsId,length,onComplete,target){
+  pinTarget=target;activePin='';
+  const dots=document.getElementById(dotsId);dots.innerHTML='';
+  for(let i=0;i<length;i++){const d=document.createElement('div');d.className='pin-dot';d.id=`dot_${dotsId}_${i}`;dots.appendChild(d)}
+  const pad=document.getElementById(containerId);pad.innerHTML='';
+  const keys=['1','2','3','4','5','6','7','8','9','','0','⌫'];
+  keys.forEach(k=>{
+    const btn=document.createElement('button');
+    btn.className='numpad-key'+(k===''?' empty':k==='⌫'?' del':'');
+    btn.textContent=k;
+    if(k!==''){
+      btn.addEventListener('click',()=>{
+        if(k==='⌫'){if(activePin.length>0){activePin=activePin.slice(0,-1);updateDots(dotsId,activePin.length,length)}}
+        else if(activePin.length<length){activePin+=k;updateDots(dotsId,activePin.length,length);if(activePin.length===length)setTimeout(()=>onComplete(activePin),100)}
+      });
+    }
+    pad.appendChild(btn);
+  });
+}
+function updateDots(dotsId,filled,total){
+  for(let i=0;i<total;i++){const d=document.getElementById(`dot_${dotsId}_${i}`);if(d)d.className='pin-dot'+(i<filled?' filled':'');}
+}
+function onSetupPinDigit(pin){
+  tempPin=pin;
+  document.getElementById('setup-step3').style.display='none';
+  document.getElementById('setup-step4').style.display='block';
+  buildNumpad('numpad-confirm','pin-dots-confirm',6,onConfirmPinDigit,'confirm');
+}
+function onConfirmPinDigit(pin){
+  const st=document.getElementById('setup-confirm-status');
+  if(pin===tempPin){
+    st.className='status ok';st.textContent='✓ PIN set!';
+    APP.pinHash=hashPin(pin);
+    setTimeout(()=>{
+      document.getElementById('setup-step4').style.display='none';
+      document.getElementById('setup-step5').style.display='block';
+      const avail=isBiometricAvailable();
+      document.getElementById('bio-available-block').style.display=avail?'':'none';
+      document.getElementById('bio-unavailable-block').style.display=avail?'none':'';
+    },700);
+  } else {
+    st.className='status err';st.textContent='PINs do not match — try again';
+    activePin='';updateDots('pin-dots-confirm',0,6);setTimeout(()=>{activePin='';},100);
+  }
+}
+
+/* ══════════════════════════════════
+   BIOMETRIC (WebAuthn)
+══════════════════════════════════ */
+function isBiometricAvailable(){
+  if(!window.PublicKeyCredential)return false;
+  const proto=location.protocol,host=location.hostname;
+  if(proto==='https:')return true;
+  if(proto==='http:'&&(host==='localhost'||host==='127.0.0.1'||host==='::1'))return true;
+  return false;
+}
+async function registerBiometric(){
+  const st=document.getElementById('setup-bio-status');
+  if(!isBiometricAvailable()){st.className='status warn';st.textContent='Biometric not supported in this context';return;}
+  try{
+    const challenge=new Uint8Array(32);crypto.getRandomValues(challenge);
+    const userId=new Uint8Array(8);crypto.getRandomValues(userId);
+    const rpId=location.hostname&&location.hostname!=='localhost'?location.hostname:undefined;
+    const rpObj=rpId?{name:CFG.name||'Private Server Panel',id:rpId}:{name:CFG.name||'Private Server Panel'};
+    const cred=await navigator.credentials.create({publicKey:{
+      challenge,rp:rpObj,
+      user:{id:userId,name:'admin',displayName:'Admin'},
+      pubKeyCredParams:[{alg:-7,type:'public-key'},{alg:-257,type:'public-key'}],
+      authenticatorSelection:{authenticatorAttachment:'platform',requireResidentKey:false,userVerification:'required'},
+      timeout:60000,attestation:'none'
+    }});
+    APP.bioCredId=Array.from(new Uint8Array(cred.rawId));
+    APP.bioRegistered=true;
+    st.className='status ok';st.textContent='✓ Biometric registered!';
+    setTimeout(()=>finishSetup(),900);
+  }catch(e){
+    if(e.name==='NotAllowedError')st.className='status warn',st.textContent='Authentication cancelled';
+    else st.className='status warn',st.textContent='Error: '+e.message;
+  }
+}
+function skipBiometric(){APP.bioRegistered=false;finishSetup();}
+function finishSetup(){saveState(APP);showLoginScreen();}
+
+/* ══════════════════════════════════
+   LOGIN
+══════════════════════════════════ */
+function showLoginScreen(){
+  showScreen('screen-login');
+  const state=loadState();
+  if(!state){showScreen('screen-setup');return;}
+  APP={...APP,...state};
+  buildAttemptDots();checkLockout();
+  if(APP.bioRegistered&&isBiometricAvailable())document.getElementById('bio-section').style.display='block';
+  buildNumpad('numpad-login','pin-dots-login',6,onLoginPin,'login');
+}
+function buildAttemptDots(){
+  const container=document.getElementById('attempt-dots');container.innerHTML='';
+  for(let i=0;i<APP.maxAttempts;i++){const d=document.createElement('div');d.className='attempt-dot'+(i<APP.attempts?' used':'');container.appendChild(d)}
+}
+function checkLockout(){
+  if(APP.lockedUntil>Date.now()){showLockout();return true;}return false;
+}
+function showLockout(){
+  document.getElementById('login-card').style.display='none';
+  document.getElementById('pin-login-card').style.display='none';
+  document.getElementById('lockout-card').style.display='block';
+  const total=APP.lockedUntil-Date.now();
+  if(lockoutTimer)clearInterval(lockoutTimer);
+  lockoutTimer=setInterval(()=>{
+    const rem=APP.lockedUntil-Date.now();
+    if(rem<=0){
+      clearInterval(lockoutTimer);APP.attempts=0;saveState(APP);
+      document.getElementById('lockout-card').style.display='none';
+      document.getElementById('login-card').style.display='block';
+      buildAttemptDots();return;
+    }
+    const m=Math.floor(rem/60000),s=Math.floor((rem%60000)/1000);
+    document.getElementById('lockout-timer').textContent=`${m}:${String(s).padStart(2,'0')}`;
+    document.getElementById('lockout-fill').style.width=`${(rem/total)*100}%`;
+  },200);
+}
+function failedAttempt(){
+  APP.attempts++;
+  if(APP.attempts>=APP.maxAttempts){APP.lockedUntil=Date.now()+3*60*1000;saveState(APP);showLockout();}
+  else{saveState(APP);buildAttemptDots();}
+}
+function loginTotp(){
+  if(checkLockout())return;
+  const code=(document.getElementById('totp-login-input').value||'').trim();
+  const st=document.getElementById('login-status');
+  if(code.length!==6){st.className='status err';st.textContent='Enter 6 digits';return;}
+  const state=loadState();
+  if(!state){st.className='status err';st.textContent='No setup found';return;}
+  if(verifyTotp(state.secret,code))unlockDashboard();
+  else{
+    const inp=document.getElementById('totp-login-input');
+    inp.value='';inp.classList.add('error');setTimeout(()=>inp.classList.remove('error'),400);
+    st.className='status err';st.textContent='Invalid code';failedAttempt();
+  }
+}
+function onLoginPin(pin){
+  const st=document.getElementById('pin-login-status');
+  const state=loadState();
+  if(!state){st.className='status err';st.textContent='No setup found';return;}
+  if(hashPin(pin)===state.pinHash)unlockDashboard();
+  else{
+    st.className='status err';st.textContent='Wrong PIN';
+    activePin='';updateDots('pin-dots-login',0,6);failedAttempt();
+  }
+}
+async function loginBiometric(){
+  if(!isBiometricAvailable())return;
+  const state=loadState();if(!state||!state.bioCredId)return;
+  try{
+    const challenge=new Uint8Array(32);crypto.getRandomValues(challenge);
+    const rpId=location.hostname&&location.hostname!=='localhost'?location.hostname:undefined;
+    const allowCredentials=[{type:'public-key',id:new Uint8Array(state.bioCredId),transports:['internal']}];
+    const opts={challenge,allowCredentials,userVerification:'required',timeout:60000};
+    if(rpId)opts.rpId=rpId;
+    await navigator.credentials.get({publicKey:opts});
+    unlockDashboard();
+  }catch(e){
+    const st=document.getElementById('login-status');
+    if(e.name==='NotAllowedError')st.className='status warn',st.textContent='Authentication cancelled';
+    else st.className='status warn',st.textContent='Error: '+e.message;
+  }
+}
+function unlockDashboard(){
+  APP.attempts=0;APP.lockedUntil=0;saveState(APP);
+  buildDashboard();startClock();showScreen('screen-dashboard');
+}
+function logout(){
+  document.getElementById('totp-login-input').value='';
+  document.getElementById('login-status').textContent='';
+  document.getElementById('bio-section').style.display='none';
+  buildNumpad('numpad-login','pin-dots-login',6,onLoginPin,'login');
+  showLoginScreen();
+}
+function showPinLogin(){
+  document.getElementById('login-card').style.display='none';
+  document.getElementById('pin-login-card').style.display='block';
+  buildNumpad('numpad-login','pin-dots-login',6,onLoginPin,'login');
+}
+function hidePinLogin(){
+  document.getElementById('pin-login-card').style.display='none';
+  document.getElementById('login-card').style.display='block';
+}
+
+/* ══════════════════════════════════
+   CLIPBOARD
+══════════════════════════════════ */
+function cp(text){
+  try{navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text));}catch(e){fallbackCopy(text);}
+  showToast('✓ Copied!');
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);
+}
+function cpCmd(btn,text){
+  cp(text);
+  btn.classList.add('copied');setTimeout(()=>btn.classList.remove('copied'),1200);
+}
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+/* ══════════════════════════════════
+   BOOT
+══════════════════════════════════ */
+(function boot(){
+  // Load saved config
+  const savedCfg=loadConfig();
+  if(savedCfg){CFG={...CFG,...savedCfg};}
+
+  // If no config yet → show config wizard
+  // Pre-populate wizard with defaults if needed
+  if(!savedCfg){
+    // Add two example services
+    addServiceEntry({icon:'📁',proto:'http',name:'Nextcloud',desc:'Private cloud storage',localUrl:'http://localhost:8080',vpnUrl:'',composeDir:'',containerName:'nextcloud-app'});
+    addServiceEntry({icon:'🔑',proto:'https',name:'Vaultwarden',desc:'Password manager (Bitwarden compatible)',localUrl:'https://localhost:8443',vpnUrl:'',composeDir:'',containerName:'vaultwarden'});
+    showScreen('screen-config');
+    return;
+  }
+
+  applyLang();
+
+  // If config exists but no security setup → go to setup
+  const state=loadState();
+  if(!state){
+    showScreen('screen-setup');
+    return;
+  }
+
+  // Else go to login
+  APP={...APP,...state};
+  applyLang();
+  buildAttemptDots();
+  if(APP.lockedUntil>Date.now()){showScreen('screen-login');showLockout();}
+  else{
+    if(APP.bioRegistered&&isBiometricAvailable())document.getElementById('bio-section').style.display='block';
+    buildNumpad('numpad-login','pin-dots-login',6,onLoginPin,'login');
+    showScreen('screen-login');
+  }
+})();
+</script>
+
+</body>
+</html>
